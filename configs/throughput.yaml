@@ -1,0 +1,18 @@
+gradient_llama3:
+  61440: {sparse_budget: 1024, cpu_batch_size: 48}
+  124928: {sparse_budget: 2048, cpu_batch_size: 24}
+  249856: {sparse_budget: 4096, cpu_batch_size: 12}
+llama31:
+  61440: {sparse_budget: 1024, cpu_batch_size: 48}
+  124928: {sparse_budget: 2048, cpu_batch_size: 24}
+  249856: {sparse_budget: 4096, cpu_batch_size: 12}
+glm4:
+  61440: {sparse_budget: 1024, cpu_batch_size: 50}
+  124928: {sparse_budget: 2048, cpu_batch_size: 25}
+  249856: {sparse_budget: 4096, cpu_batch_size: 12}
+qwen2_7b:
+  61440: {sparse_budget: 1024, cpu_batch_size: 1}
+  124928: {sparse_budget: 2048, cpu_batch_size: 1}
+qwen25_7b:
+  61440: {sparse_budget: 1024, cpu_batch_size: 1}
+  124928: {sparse_budget: 2048, cpu_batch_size: 1}

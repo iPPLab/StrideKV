@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+
+# Native builds
+build/
+dist/
+*.egg-info/
+*.so
+*.o
+*.a
+compile_commands.json
+
+# Generated and downloaded data
+data/ruler/data/**
+data/ruler/synthetic/json/*.json
+data/ruler/synthetic/json/essay_repo/
+data/ruler/synthetic/json/essay_html/
+
+# Models, checkpoints, and experiment output
+models--*/
+checkpoints/
+weights/
+*.safetensors
+*.bin
+*.pt
+*.pth
+results/
+archive/
+logs/
+*.log
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+*~

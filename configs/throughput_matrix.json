@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "profile": "throughput_matrix",
+  "description": "Matched four-method decode-throughput profiles. Sparse-method KV working sets are matched; Full Attention is an explicit full-context reference exception.",
+  "shared": {
+    "dataset": "ruler/niah_multikey_2",
+    "data_root": "data/ruler/data",
+    "source_length": 262144,
+    "generated_tokens": 100,
+    "temperature": 0.6,
+    "top_k": 50,
+    "top_p": -1,
+    "seed": 42,
+    "cpu_affinity": null
+  },
+  "method_order": [
+    "FullAttention",
+    "ShadowKV_CPU",
+    "FreeKV_CPU",
+    "StrideKV"
+  ],
+  "methods": {
+    "FullAttention": {
+      "backend_method": "FreeKV_GPU",
+      "batch_size": 1,
+      "description": "All layers retain and attend the complete GPU KV cache. This cannot be size-matched to a sparse method without ceasing to be Full Attention."
+    },
+    "ShadowKV_CPU": {
+      "backend_method": "ShadowKV_CPU",
+      "rank": 160,
+      "chunk_size": 8,
+      "local_chunk": 4,
+      "selection_refresh": "every_token"
+    },
+    "FreeKV_CPU": {
+      "backend_method": "FreeKV_CPU",
+      "corr": 0.8,
+      "page_size": 32,
+      "page_rep": "quest",
+      "gqa_policy": "avgS",
+      "score_impl": "cuda",
+      "spec_ret_steps": 2,
+      "corr_group": "avg",
+      "skip_layers": 1,
+      "recall_impl": "zero_copy",
+      "cpu_layout": "HND",
+      "thread_pool_size": 1,
+      "n_recall_streams": 4,
+      "workspace_mib": 64
+    },
+    "StrideKV": {
+      "backend_method": "StrideKV",
+      "rank": 160,
+      "chunk_size": 8,
+      "local_chunk": 4,
+      "selection_refresh": "every_s_tokens"
+    }
+  },
+  "lengths": {
+    "60k": {
+      "prompt_length": 61440,
+      "sparse_budget": 1024,
+      "shadowkv_outlier_chunk": 24,
+      "shadowkv_aligned_local_tokens": 64,
+      "freekv_sink": 128,
+      "freekv_recent": 128,
+      "sparse_initial_working_set_tokens": {
+        "ShadowKV_CPU": 1280,
+        "FreeKV_CPU": 1280,
+        "StrideKV": 1280
+      }
+    },
+    "128k": {
+      "prompt_length": 124928,
+      "sparse_budget": 2048,
+      "shadowkv_outlier_chunk": 48,
+      "shadowkv_aligned_local_tokens": 64,
+      "freekv_sink": 128,
+      "freekv_recent": 128,
+      "accuracy_aligned": true,
+      "sparse_initial_working_set_tokens": {
+        "ShadowKV_CPU": 2496,
+        "FreeKV_CPU": 2304,
+        "StrideKV": 2496
+      }
+    },
+    "256k": {
+      "prompt_length": 249856,
+      "sparse_budget": 4096,
+      "shadowkv_outlier_chunk": 96,
+      "shadowkv_aligned_local_tokens": 64,
+      "freekv_sink": 416,
+      "freekv_recent": 416,
+      "sparse_initial_working_set_tokens": {
+        "ShadowKV_CPU": 4928,
+        "FreeKV_CPU": 4928,
+        "StrideKV": 4928
+      }
+    }
+  },
+  "models": {
+    "gradient_llama3": {
+      "model_path": "weights/Llama-3-8B-Instruct-Gradient-1048k",
+      "num_layers": 32,
+      "cpu_batch_size": {"60k": 48, "128k": 24, "256k": 12},
+      "freekv_gpu_pool_gib": {"60k": 32, "128k": 32, "256k": 32},
+      "freekv_cpu_pool_gib": {"60k": 360, "128k": 360, "256k": 360}
+    },
+    "llama31": {
+      "model_path": "weights/Meta-Llama-3.1-8B-Instruct",
+      "num_layers": 32,
+      "cpu_batch_size": {"60k": 48, "128k": 24, "256k": 12},
+      "freekv_gpu_pool_gib": {"60k": 32, "128k": 32, "256k": 32},
+      "freekv_cpu_pool_gib": {"60k": 360, "128k": 360, "256k": 360}
+    },
+    "glm4": {
+      "model_path": "weights/glm-4-9b-chat-1m",
+      "num_layers": 40,
+      "cpu_batch_size": {"60k": 50, "128k": 25, "256k": 12},
+      "freekv_gpu_pool_gib": {"60k": 32, "128k": 32, "256k": 32},
+      "freekv_cpu_pool_gib": {"60k": 240, "128k": 240, "256k": 240}
+    }
+  }
+}

@@ -1,0 +1,20 @@
+[submodule "third_party/cutlass"]
+	path = third_party/cutlass
+	url = https://github.com/NVIDIA/cutlass.git
+	shallow = true
+[submodule "third_party/freekv_cutlass"]
+	path = third_party/freekv_cutlass
+	url = https://github.com/NVIDIA/cutlass.git
+	shallow = true
+[submodule "third_party/flashinfer"]
+	path = third_party/flashinfer
+	url = https://github.com/flashinfer-ai/flashinfer.git
+	shallow = true
+[submodule "third_party/pybind11"]
+	path = third_party/pybind11
+	url = https://github.com/pybind/pybind11.git
+	shallow = true
+[submodule "third_party/raft"]
+	path = third_party/raft
+	url = https://github.com/rapidsai/raft.git
+	shallow = true

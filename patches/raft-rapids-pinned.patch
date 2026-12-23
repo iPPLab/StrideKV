@@ -1,0 +1,174 @@
+diff --git a/cpp/cmake/thirdparty/get_cccl.cmake b/cpp/cmake/thirdparty/get_cccl.cmake
+index c608ee4..d0dfd82 100644
+--- a/cpp/cmake/thirdparty/get_cccl.cmake
++++ b/cpp/cmake/thirdparty/get_cccl.cmake
+@@ -14,6 +14,10 @@
+ 
+ # Use CPM to find or clone CCCL
+ function(find_and_configure_cccl)
++        # Keep RAPIDS' dependency versions and patches while pinning exact commits.
++        include(${rapids-cmake-dir}/cpm/package_override.cmake)
++        rapids_cpm_package_override(
++                "${CMAKE_CURRENT_LIST_DIR}/pinned_versions.json")
+         include(${rapids-cmake-dir}/cpm/cccl.cmake)
+         rapids_cpm_cccl(BUILD_EXPORT_SET raft-exports INSTALL_EXPORT_SET raft-exports)
+ endfunction()
+diff --git a/cpp/cmake/thirdparty/get_rmm.cmake b/cpp/cmake/thirdparty/get_rmm.cmake
+index 5a7d54e..da01aab 100644
+--- a/cpp/cmake/thirdparty/get_rmm.cmake
++++ b/cpp/cmake/thirdparty/get_rmm.cmake
+@@ -15,6 +15,16 @@
+ #=============================================================================
+ 
+ function(find_and_configure_rmm)
++    # RMM 24.04 otherwise downloads RAPIDS.cmake from a mutable branch during
++    # its nested configure. Reuse RAFT's already pinned and verified bootstrap
++    # so the nested project has no second mutable network fetch.
++    set(rmm_rapids_dir "${CMAKE_BINARY_DIR}/_deps/rmm-build")
++    set(rmm_rapids_bootstrap "${rmm_rapids_dir}/RMM_RAPIDS-${RAPIDS_VERSION_MAJOR_MINOR}.cmake")
++    file(MAKE_DIRECTORY "${rmm_rapids_dir}")
++    configure_file(
++        "${CMAKE_BINARY_DIR}/RAFT_RAPIDS.cmake"
++        "${rmm_rapids_bootstrap}"
++        COPYONLY)
+     include(${rapids-cmake-dir}/cpm/rmm.cmake)
+     rapids_cpm_rmm(BUILD_EXPORT_SET raft-exports
+                    INSTALL_EXPORT_SET  raft-exports)
+diff --git a/cpp/cmake/thirdparty/pinned_versions.json b/cpp/cmake/thirdparty/pinned_versions.json
+new file mode 100644
+index 0000000..a5b5b54
+--- /dev/null
++++ b/cpp/cmake/thirdparty/pinned_versions.json
+@@ -0,0 +1,40 @@
++{
++  "packages": {
++    "CCCL": {
++      "version": "2.2.0",
++      "git_url": "https://github.com/NVIDIA/cccl.git",
++      "git_tag": "36f379f29660761fe033a1306ca9dab6a88cb65c",
++      "git_shallow": false
++    },
++    "cuco": {
++      "version": "0.0.1",
++      "git_url": "https://github.com/NVIDIA/cuCollections.git",
++      "git_tag": "56c53beb6fb0cafd265b7fcc3df78ae487811b22",
++      "git_shallow": false
++    },
++    "fmt": {
++      "version": "10.1.1",
++      "git_url": "https://github.com/fmtlib/fmt.git",
++      "git_tag": "f5e54359df4c26b6230fc61d38aa294581393084",
++      "git_shallow": false
++    },
++    "NvidiaCutlass": {
++      "version": "2.10.0",
++      "git_url": "https://github.com/NVIDIA/cutlass.git",
++      "git_tag": "fc9ebc645b63f3a6bc80aaefde5c063fb72110d6",
++      "git_shallow": false
++    },
++    "rmm": {
++      "version": "24.04",
++      "git_url": "https://github.com/rapidsai/rmm.git",
++      "git_tag": "e14a2291301ce9c8ef76b2b2404eb02336584724",
++      "git_shallow": false
++    },
++    "spdlog": {
++      "version": "1.12.0",
++      "git_url": "https://github.com/gabime/spdlog.git",
++      "git_tag": "7e635fca68d014934b4af8a1cf874f63989352b7",
++      "git_shallow": false
++    }
++  }
++}
+diff --git a/cpp/template/cmake/thirdparty/fetch_rapids.cmake b/cpp/template/cmake/thirdparty/fetch_rapids.cmake
+index aadfdb0..a1e3c9a 100644
+--- a/cpp/template/cmake/thirdparty/fetch_rapids.cmake
++++ b/cpp/template/cmake/thirdparty/fetch_rapids.cmake
+@@ -13,9 +13,48 @@
+ 
+ # Use this variable to update RAPIDS and RAFT versions
+ set(RAPIDS_VERSION "24.04")
++set(RAPIDS_CMAKE_COMMIT "69f5222465ec3c8c54f107fcf8750f040034e156")
++set(RAPIDS_CMAKE_ARCHIVE
++    "https://github.com/rapidsai/rapids-cmake/archive/${RAPIDS_CMAKE_COMMIT}.zip")
++set(RAPIDS_CMAKE_BOOTSTRAP
++    "https://raw.githubusercontent.com/rapidsai/rapids-cmake/${RAPIDS_CMAKE_COMMIT}/RAPIDS.cmake")
++set(CPM_DOWNLOAD_VERSION "0.38.5")
++set(CPM_DOWNLOAD_MD5 "c98d14a13dfd1952e115979c095f6794")
++set(CPM_SOURCE_CACHE "${CMAKE_BINARY_DIR}/.cpm-cache")
++set(CPM_DOWNLOAD_DIR "${CPM_SOURCE_CACHE}/cpm")
++set(CPM_DOWNLOAD_FILE "${CPM_DOWNLOAD_DIR}/CPM_${CPM_DOWNLOAD_VERSION}.cmake")
++
++# Pre-populate rapids_cpm_init's documented source cache with the pinned
++# CPM release asset and retain RAPIDS' content hash verification.
++file(MAKE_DIRECTORY ${CPM_DOWNLOAD_DIR})
++if(NOT EXISTS ${CPM_DOWNLOAD_FILE})
++    file(DOWNLOAD
++            "https://github.com/cpm-cmake/CPM.cmake/releases/download/v${CPM_DOWNLOAD_VERSION}/CPM.cmake"
++            ${CPM_DOWNLOAD_FILE}
++            EXPECTED_HASH MD5=${CPM_DOWNLOAD_MD5}
++            STATUS CPM_DOWNLOAD_STATUS
++            TIMEOUT 60)
++    list(GET CPM_DOWNLOAD_STATUS 0 CPM_DOWNLOAD_CODE)
++    if(NOT CPM_DOWNLOAD_CODE EQUAL 0)
++        file(REMOVE ${CPM_DOWNLOAD_FILE})
++        message(FATAL_ERROR "Failed to download pinned CPM.cmake: ${CPM_DOWNLOAD_STATUS}")
++    endif()
++endif()
+ 
+ if(NOT EXISTS ${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS.cmake)
+-    file(DOWNLOAD https://raw.githubusercontent.com/rapidsai/rapids-cmake/branch-${RAPIDS_VERSION}/RAPIDS.cmake
+-            ${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS.cmake)
++    file(DOWNLOAD ${RAPIDS_CMAKE_BOOTSTRAP}
++            ${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS.cmake
++            STATUS RAPIDS_CMAKE_DOWNLOAD_STATUS
++            TIMEOUT 60)
++    list(GET RAPIDS_CMAKE_DOWNLOAD_STATUS 0 RAPIDS_CMAKE_DOWNLOAD_CODE)
++    if(NOT RAPIDS_CMAKE_DOWNLOAD_CODE EQUAL 0)
++        file(REMOVE ${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS.cmake)
++        message(FATAL_ERROR
++                "Failed to download pinned rapids-cmake: ${RAPIDS_CMAKE_DOWNLOAD_STATUS}")
++    endif()
+ endif()
++
++# RAPIDS.cmake honors these variables when fetching its full source archive.
++set(rapids-cmake-sha ${RAPIDS_CMAKE_COMMIT})
++set(rapids-cmake-url ${RAPIDS_CMAKE_ARCHIVE})
+ include(${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS.cmake)
+diff --git a/rapids_config.cmake b/rapids_config.cmake
+index c8077f7..d3db2c7 100644
+--- a/rapids_config.cmake
++++ b/rapids_config.cmake
+@@ -25,10 +25,27 @@ else()
+       "Could not determine RAPIDS version. Contents of VERSION file:\n${_rapids_version_formatted}")
+ endif()
+ 
+-if(NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS-${RAPIDS_VERSION_MAJOR_MINOR}.cmake")
+-  file(
+-    DOWNLOAD
+-    "https://raw.githubusercontent.com/rapidsai/rapids-cmake/branch-${RAPIDS_VERSION_MAJOR_MINOR}/RAPIDS.cmake"
++set(RAFT_RAPIDS_BOOTSTRAP
+     "${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS-${RAPIDS_VERSION_MAJOR_MINOR}.cmake")
++if(NOT EXISTS "${RAFT_RAPIDS_BOOTSTRAP}")
++  if(EXISTS "${CMAKE_BINARY_DIR}/RAFT_RAPIDS.cmake")
++    configure_file(
++      "${CMAKE_BINARY_DIR}/RAFT_RAPIDS.cmake"
++      "${RAFT_RAPIDS_BOOTSTRAP}"
++      COPYONLY)
++  else()
++    file(
++      DOWNLOAD
++      "https://raw.githubusercontent.com/rapidsai/rapids-cmake/69f5222465ec3c8c54f107fcf8750f040034e156/RAPIDS.cmake"
++      "${RAFT_RAPIDS_BOOTSTRAP}"
++      STATUS RAFT_RAPIDS_DOWNLOAD_STATUS
++      TIMEOUT 60)
++    list(GET RAFT_RAPIDS_DOWNLOAD_STATUS 0 RAFT_RAPIDS_DOWNLOAD_CODE)
++    if(NOT RAFT_RAPIDS_DOWNLOAD_CODE EQUAL 0)
++      file(REMOVE "${RAFT_RAPIDS_BOOTSTRAP}")
++      message(FATAL_ERROR
++              "Failed to download pinned RAFT RAPIDS bootstrap: ${RAFT_RAPIDS_DOWNLOAD_STATUS}")
++    endif()
++  endif()
+ endif()
+-include("${CMAKE_CURRENT_BINARY_DIR}/RAFT_RAPIDS-${RAPIDS_VERSION_MAJOR_MINOR}.cmake")
++include("${RAFT_RAPIDS_BOOTSTRAP}")
